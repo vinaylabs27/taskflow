@@ -45,16 +45,30 @@ def fmt(task, mode=MODE_PLAIN, max_length=DEFAULT_MAX_TITLE_LENGTH):
     return title
 
 
-def clean_tags(raw):
-    out = []
-    if raw is None:
-        return out
-    for p in re.split(r"[,;]", raw):
-        p = p.strip().lower()
-        p = re.sub(r"[^a-z0-9_-]", "", p)
-        if p != "" and p not in out:
-            out.append(p)
-    return out
+TAG_DELIMITERS = re.compile(r"[,;]")
+DISALLOWED_TAG_CHARS = re.compile(r"[^a-z0-9_-]")
+
+
+def _normalise_tag(raw_tag):
+    # Lower-case first, so upper-case letters survive the character filter.
+    return DISALLOWED_TAG_CHARS.sub("", raw_tag.strip().lower())
+
+
+def clean_tags(raw_tags):
+    """Split a comma- or semicolon-separated string into clean, unique tags.
+
+    Tags are lower-cased and stripped of any character other than a-z, 0-9,
+    "_" and "-". Empty tags and duplicates are dropped; first-seen order is
+    kept. None gives an empty list.
+    """
+    tags = []
+    if raw_tags is None:
+        return tags
+    for raw_tag in TAG_DELIMITERS.split(raw_tags):
+        tag = _normalise_tag(raw_tag)
+        if tag and tag not in tags:
+            tags.append(tag)
+    return tags
 
 
 def score(t, today):
