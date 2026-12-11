@@ -1,1 +1,2 @@
-Fake files only. Nothing here is a real secret. Used in the permissions lab.
+This folder holds FAKE placeholder files for the deny-rule lab.
+Nothing here is real. Never put real credentials in this repository.

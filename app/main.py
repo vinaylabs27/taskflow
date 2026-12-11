@@ -1,56 +1,79 @@
 import logging
+from datetime import date
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from app import filters
 from app.legacy_utils import clean_tags, fmt, score
-from app.models import Task, TaskIn
-from app.store import TASKS
+from app.schemas import Priority, Task, TaskCreate, TaskUpdate
+from app.store import seed, store
 
-log = logging.getLogger("taskflow.filters")
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("taskflow")
 
-app = FastAPI(title="TaskFlow")
+app = FastAPI(title="TaskFlow", version="0.1.0")
+seed(store)
 
 
 @app.get("/health")
-def health() -> dict:
+def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/tasks")
-def list_tasks(overdue: bool = False, tag: str | None = None, sort: str = "id") -> list[Task]:
-    tasks = list(TASKS)
-    if overdue:
-        tasks = filters.filter_overdue(tasks)
+@app.get("/tasks", response_model=list[Task])
+def list_tasks(
+    priority: Priority | None = None,
+    tag: str | None = None,
+    q: str | None = None,
+    overdue: bool = False,
+    sort: str = Query("priority", pattern="^(priority|title|due)$"),
+) -> list[Task]:
+    log.info("listing tasks sort=%s overdue=%s", sort, overdue)
+    tasks = store.all()
+    if priority:
+        tasks = filters.filter_by_priority(tasks, priority)
     if tag:
         tasks = filters.filter_by_tag(tasks, tag)
-    log.info("sorting %d tasks by %s date" % (len(tasks), sort))
-    return filters.sort_tasks(tasks, by=sort)
+    if q:
+        tasks = filters.search_tasks(tasks, q)
+    if overdue:
+        tasks = filters.filter_overdue(tasks)
+    return filters.sort_tasks(tasks, sort)
 
 
-@app.get("/tasks/{task_id}")
-def get_task(task_id: int) -> Task:
-    for t in TASKS:
-        if t.id == task_id:
-            return t
-    raise HTTPException(status_code=404, detail="Task not found")
-
-
-@app.post("/tasks", status_code=201)
-def create_task(body: TaskIn) -> Task:
-    new_id = max(t.id for t in TASKS) + 1
-    task = Task(
-        id=new_id,
-        title=fmt(body.title.strip(), 0),
-        due_date=body.due_date,
-        tags=clean_tags(body.tags),
-    )
-    TASKS.append(task)
+@app.post("/tasks", response_model=Task, status_code=201)
+def create_task(data: TaskCreate) -> Task:
+    data.tags = clean_tags(",".join(data.tags))
+    task = store.add(data)
+    log.info("created task %s: %s", task.id, fmt(task, 1))
     return task
 
 
-@app.get("/tasks/{task_id}/score")
-def task_score(task_id: int) -> dict:
-    t = get_task(task_id)
-    return {"id": t.id, "score": score({"done": t.done, "due": t.due_date, "tags": t.tags})}
+@app.get("/tasks/{task_id}", response_model=Task)
+def get_task(task_id: int) -> Task:
+    task = store.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
+@app.get("/tasks/{task_id}/urgency")
+def task_urgency(task_id: int) -> dict[str, int]:
+    task = store.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"id": task_id, "score": score(task, date.today())}
+
+
+@app.patch("/tasks/{task_id}", response_model=Task)
+def update_task(task_id: int, data: TaskUpdate) -> Task:
+    task = store.update(task_id, data)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task
+
+
+@app.delete("/tasks/{task_id}", status_code=204)
+def delete_task(task_id: int) -> None:
+    if not store.delete(task_id):
+        raise HTTPException(status_code=404, detail="Task not found")

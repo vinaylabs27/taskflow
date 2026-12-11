@@ -1,35 +1,37 @@
-from datetime import date, timedelta
-
-from app.filters import filter_by_tag, filter_overdue, sort_tasks
-from app.models import Task
-
-TODAY = date(2026, 12, 10)
+from app import filters
+from app.schemas import Priority
+from tests.conftest import TODAY
 
 
-def make(id, title="t", done=False, days=None, tags=None):
-    due = TODAY + timedelta(days=days) if days is not None else None
-    return Task(id=id, title=title, done=done, due_date=due, tags=tags or [])
+def test_filter_by_priority(sample_tasks):
+    result = filters.filter_by_priority(sample_tasks, Priority.high)
+    assert [t.id for t in result] == [1]
 
 
-def test_overdue_returns_past_due_open_task():
-    tasks = [make(1, days=-2), make(2, days=3)]
-    assert [t.id for t in filter_overdue(tasks, TODAY)] == [1]
+def test_filter_by_tag_is_case_insensitive(sample_tasks):
+    assert [t.id for t in filters.filter_by_tag(sample_tasks, "DOCS")] == [1, 3]
 
 
-def test_overdue_ignores_tasks_without_due_date():
-    assert filter_overdue([make(1)], TODAY) == []
+def test_search_tasks(sample_tasks):
+    assert [t.id for t in filters.search_tasks(sample_tasks, "bug")] == [2]
 
 
-def test_filter_by_tag():
-    tasks = [make(1, tags=["bug"]), make(2, tags=["docs"])]
-    assert [t.id for t in filter_by_tag(tasks, "bug")] == [1]
+def test_filter_overdue(sample_tasks):
+    assert [t.id for t in filters.filter_overdue(sample_tasks, TODAY)] == [2]
 
 
-def test_sort_by_title_is_case_insensitive():
-    tasks = [make(1, title="beta"), make(2, title="Alpha")]
-    assert [t.id for t in sort_tasks(tasks, by="title")] == [2, 1]
+def test_sort_by_priority(sample_tasks):
+    assert [t.id for t in filters.sort_tasks(sample_tasks, "priority")] == [1, 3, 2]
 
 
-def test_sort_by_id_is_default():
-    tasks = [make(3), make(1), make(2)]
-    assert [t.id for t in sort_tasks(tasks)] == [1, 2, 3]
+def test_sort_by_title(sample_tasks):
+    assert [t.id for t in filters.sort_tasks(sample_tasks, "title")] == [2, 3, 1]
+
+
+def test_sort_unknown_key_raises(sample_tasks):
+    try:
+        filters.sort_tasks(sample_tasks, "colour")
+    except ValueError as exc:
+        assert "unknown sort key" in str(exc)
+    else:
+        raise AssertionError("expected ValueError")
