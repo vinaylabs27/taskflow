@@ -2,28 +2,47 @@
 # NOTE: deliberately messy. Used by app/main.py (see docs/LAB_SEEDS.md).
 import re
 
+# Display modes for fmt().
+MODE_PLAIN = 0
+MODE_WITH_PRIORITY = 1
+MODE_WITH_TAGS = 2
 
-def fmt(t, mode=0, l=60):
-    # mode 0 = plain, 1 = with priority marker, 2 = with tags
-    s = t.title.strip()
-    if len(s) > l:
-        s = s[:l - 3] + "..."
-    if mode == 0:
-        return s
-    elif mode == 1:
-        if t.priority.value == "high":
-            return "[!] " + s
-        elif t.priority.value == "medium":
-            return "[-] " + s
-        else:
-            return "[ ] " + s
-    elif mode == 2:
-        x = s
-        if len(t.tags) > 0:
-            x = x + " (" + ", ".join(t.tags) + ")"
-        return x
-    else:
-        return s
+DEFAULT_MAX_TITLE_LENGTH = 60
+TRUNCATION_SUFFIX = "..."
+
+PRIORITY_MARKERS = {
+    "high": "[!] ",
+    "medium": "[-] ",
+}
+DEFAULT_PRIORITY_MARKER = "[ ] "  # low, or any priority not listed above
+
+TAG_SEPARATOR = ", "
+
+
+def _truncate(text, max_length):
+    if len(text) > max_length:
+        return text[: max_length - len(TRUNCATION_SUFFIX)] + TRUNCATION_SUFFIX
+    return text
+
+
+def fmt(task, mode=MODE_PLAIN, max_length=DEFAULT_MAX_TITLE_LENGTH):
+    """Return the task title for display, truncated to max_length.
+
+    MODE_WITH_PRIORITY prefixes a priority marker, MODE_WITH_TAGS appends the
+    tags in brackets. Any other mode returns the plain (truncated) title.
+    """
+    title = _truncate(task.title.strip(), max_length)
+
+    if mode == MODE_WITH_PRIORITY:
+        marker = PRIORITY_MARKERS.get(task.priority.value, DEFAULT_PRIORITY_MARKER)
+        return marker + title
+
+    if mode == MODE_WITH_TAGS:
+        if len(task.tags) > 0:
+            return title + " (" + TAG_SEPARATOR.join(task.tags) + ")"
+        return title
+
+    return title
 
 
 def clean_tags(raw):
