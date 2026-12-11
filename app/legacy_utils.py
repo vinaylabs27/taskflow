@@ -71,28 +71,48 @@ def clean_tags(raw_tags):
     return tags
 
 
-def score(t, today):
-    # higher = more urgent
-    n = 0
-    if t.priority.value == "high":
-        n = n + 30
-    elif t.priority.value == "medium":
-        n = n + 20
-    else:
-        n = n + 10
-    if t.due_date is not None:
-        d = (t.due_date - today).days
-        if d < 0:
-            n = n + 50
-        elif d == 0:
-            n = n + 40
-        elif d <= 3:
-            n = n + 25
-        elif d <= 7:
-            n = n + 10
-    if t.done:
-        n = 0
-    return n
+PRIORITY_POINTS = {
+    "high": 30,
+    "medium": 20,
+}
+DEFAULT_PRIORITY_POINTS = 10  # low, or any priority not listed above
+
+# Due-date bands, measured in days from today until the due date.
+OVERDUE_POINTS = 50  # due date already passed
+DUE_TODAY_POINTS = 40
+DUE_SOON_DAYS = 3
+DUE_SOON_POINTS = 25  # due in 1 to DUE_SOON_DAYS days
+DUE_THIS_WEEK_DAYS = 7
+DUE_THIS_WEEK_POINTS = 10  # due in DUE_SOON_DAYS + 1 to DUE_THIS_WEEK_DAYS days
+# Anything due later, or with no due date, gets no due-date points.
+
+DONE_SCORE = 0
+
+
+def _priority_points(task):
+    return PRIORITY_POINTS.get(task.priority.value, DEFAULT_PRIORITY_POINTS)
+
+
+def _due_date_points(task, today):
+    if task.due_date is None:
+        return 0
+    days_until_due = (task.due_date - today).days
+    if days_until_due < 0:
+        return OVERDUE_POINTS
+    if days_until_due == 0:
+        return DUE_TODAY_POINTS
+    if days_until_due <= DUE_SOON_DAYS:
+        return DUE_SOON_POINTS
+    if days_until_due <= DUE_THIS_WEEK_DAYS:
+        return DUE_THIS_WEEK_POINTS
+    return 0
+
+
+def score(task, today):
+    """Return how urgent a task is: higher means more urgent. Done tasks score 0."""
+    if task.done:
+        return DONE_SCORE
+    return _priority_points(task) + _due_date_points(task, today)
 
 
 def summary(tasks, today):
