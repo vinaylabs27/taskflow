@@ -1,29 +1,31 @@
 # legacy helpers - written in 2019, nobody dares touch them. They work, though.
 # NOTE: deliberately messy. Used by app/main.py (see docs/LAB_SEEDS.md).
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.schemas import Task
 
 
-def fmt(t, mode=0, l=60):
-    # mode 0 = plain, 1 = with priority marker, 2 = with tags
-    s = t.title.strip()
-    if len(s) > l:
-        s = s[:l - 3] + "..."
-    if mode == 0:
-        return s
-    elif mode == 1:
-        if t.priority.value == "high":
-            return "[!] " + s
-        elif t.priority.value == "medium":
-            return "[-] " + s
-        else:
-            return "[ ] " + s
-    elif mode == 2:
-        x = s
-        if len(t.tags) > 0:
-            x = x + " (" + ", ".join(t.tags) + ")"
-        return x
-    else:
-        return s
+def fmt(task: "Task", mode: int = 0, max_length: int = 60) -> str:
+    """Format a task title: mode 0 plain, 1 with priority marker, 2 with tags."""
+    title = task.title.strip()
+    if len(title) > max_length:
+        title = title[:max_length - 3] + "..."
+
+    if mode == 1:
+        if task.priority.value == "high":
+            return "[!] " + title
+        if task.priority.value == "medium":
+            return "[-] " + title
+        return "[ ] " + title
+
+    if mode == 2:
+        if len(task.tags) == 0:
+            return title
+        return title + " (" + ", ".join(task.tags) + ")"
+
+    return title
 
 
 def clean_tags(raw):
