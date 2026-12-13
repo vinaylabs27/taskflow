@@ -27,6 +27,22 @@ def test_fmt_truncates():
     assert fmt(make_task(1, "x" * 80), 0, 10) == "xxxxxxx..."
 
 
+def test_fmt_accepts_legacy_l_keyword():
+    assert fmt(make_task(1, "x" * 80), 0, l=10) == "xxxxxxx..."
+
+
+@pytest.mark.parametrize(
+    ("priority", "marker"),
+    [(Priority.high, "[!] "), (Priority.medium, "[-] "), (Priority.low, "[ ] ")],
+)
+def test_fmt_priority_markers(priority, marker):
+    assert fmt(make_task(1, "Ship it", priority=priority), 1) == marker + "Ship it"
+
+
+def test_fmt_tags_mode_without_tags():
+    assert fmt(make_task(1, "Ship it", tags=[]), 2) == "Ship it"
+
+
 def test_clean_tags():
     assert clean_tags("Home, work;HOME,  ,a b") == ["home", "work", "ab"]
     assert clean_tags(None) == []
@@ -41,11 +57,12 @@ def test_score_and_summary():
 
 
 # Characterisation: base by priority (high 30, medium 20, low 10) plus a
-# due-date bonus (today +40, 1-3 days +25, 4-7 days +10, 8+ days +0).
+# due-date bonus (overdue +50, today +40, 1-3 days +25, 4-7 days +10, 8+ days +0).
 # Each band is checked at both of its edges.
 @pytest.mark.parametrize(
     ("days", "high", "medium", "low"),
     [
+        pytest.param(-1, 80, 70, 60, id="overdue-edge"),
         pytest.param(0, 70, 60, 50, id="due-today"),
         pytest.param(1, 55, 45, 35, id="within-3-days-low-edge"),
         pytest.param(3, 55, 45, 35, id="within-3-days-high-edge"),

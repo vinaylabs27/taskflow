@@ -1,5 +1,5 @@
-# legacy helpers - written in 2019, nobody dares touch them. They work, though.
-# NOTE: deliberately messy. Used by app/main.py (see docs/LAB_SEEDS.md).
+# Legacy helpers from 2019, used by app/main.py (see docs/LAB_SEEDS.md).
+# Behaviour is pinned by tests/test_legacy_utils.py.
 import re
 from typing import TYPE_CHECKING
 
@@ -7,8 +7,16 @@ if TYPE_CHECKING:
     from app.schemas import Task
 
 
-def fmt(task: "Task", mode: int = 0, max_length: int = 60) -> str:
+def fmt(
+    task: "Task",
+    mode: int = 0,
+    max_length: int = 60,
+    *,
+    l: int | None = None,  # noqa: E741 - deprecated alias for max_length
+) -> str:
     """Format a task title: mode 0 plain, 1 with priority marker, 2 with tags."""
+    if l is not None:
+        max_length = l
     title = task.title.strip()
     if len(title) > max_length:
         title = title[:max_length - 3] + "..."
