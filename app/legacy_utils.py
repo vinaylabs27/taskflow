@@ -40,27 +40,34 @@ def clean_tags(raw_tags: str | None) -> list[str]:
     return tags
 
 
+PRIORITY_POINTS = {"high": 30, "medium": 20}
+DEFAULT_PRIORITY_POINTS = 10
+
+OVERDUE_POINTS = 50
+DUE_TODAY_POINTS = 40
+DUE_SOON_DAYS = 3
+DUE_SOON_POINTS = 25
+DUE_THIS_WEEK_DAYS = 7
+DUE_THIS_WEEK_POINTS = 10
+
+
 def score(t, today):
-    # higher = more urgent
-    n = 0
-    if t.priority.value == "high":
-        n = n + 30
-    elif t.priority.value == "medium":
-        n = n + 20
-    else:
-        n = n + 10
-    if t.due_date is not None:
-        d = (t.due_date - today).days
-        if d < 0:
-            n = n + 50
-        elif d == 0:
-            n = n + 40
-        elif d <= 3:
-            n = n + 25
-        elif d <= 7:
-            n = n + 10
+    """Urgency score for a task: higher = more urgent; done tasks score 0."""
     if t.done:
-        n = 0
+        return 0
+
+    n = PRIORITY_POINTS.get(t.priority.value, DEFAULT_PRIORITY_POINTS)
+
+    if t.due_date is not None:
+        days_left = (t.due_date - today).days
+        if days_left < 0:
+            n += OVERDUE_POINTS
+        elif days_left == 0:
+            n += DUE_TODAY_POINTS
+        elif days_left <= DUE_SOON_DAYS:
+            n += DUE_SOON_POINTS
+        elif days_left <= DUE_THIS_WEEK_DAYS:
+            n += DUE_THIS_WEEK_POINTS
     return n
 
 
