@@ -28,16 +28,16 @@ def fmt(task: "Task", mode: int = 0, max_length: int = 60) -> str:
     return title
 
 
-def clean_tags(raw):
-    out = []
-    if raw is None:
-        return out
-    for p in re.split(r"[,;]", raw):
-        p = p.strip().lower()
-        p = re.sub(r"[^a-z0-9_-]", "", p)
-        if p != "" and p not in out:
-            out.append(p)
-    return out
+def clean_tags(raw_tags: str | None) -> list[str]:
+    """Split a comma/semicolon list into lowercase, de-duplicated tags in first-seen order."""
+    tags: list[str] = []
+    if raw_tags is None:
+        return tags
+    for part in re.split(r"[,;]", raw_tags):
+        tag = re.sub(r"[^a-z0-9_-]", "", part.strip().lower())
+        if tag and tag not in tags:
+            tags.append(tag)
+    return tags
 
 
 def score(t, today):
