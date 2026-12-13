@@ -29,6 +29,10 @@ def filter_overdue(tasks: list[Task], today: date | None = None) -> list[Task]:
     return [t for t in tasks if t.due_date is not None and t.due_date < today]
 
 
+def exclude_completed(tasks: list[Task]) -> list[Task]:
+    return [t for t in tasks if not t.done]
+
+
 def sort_tasks(tasks: list[Task], by: str = "priority") -> list[Task]:
     if by == "priority":
         return sorted(tasks, key=lambda t: PRIORITY_ORDER[t.priority])
