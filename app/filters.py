@@ -36,5 +36,5 @@ def sort_tasks(tasks: list[Task], by: str = "priority") -> list[Task]:
         return sorted(tasks, key=lambda t: t.title.lower())
     if by == "due":
         log.info("sorting %d tasks by due date", len(tasks))
-        return sorted(tasks, key=lambda t: t.due_date)
+        return sorted(tasks, key=lambda t: t.due_date or date.max)
     raise ValueError(f"unknown sort key: {by}")
