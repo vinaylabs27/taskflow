@@ -16,6 +16,11 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/docs for the interactive API page.
 
+## API highlights
+
+`GET /tasks/due-soon?days=3` returns open tasks due between today and the next *days* days
+(1–30, default 3), earliest first. Overdue, completed and undated tasks are left out.
+
 ## Test and lint
 
 ```powershell

@@ -41,6 +41,13 @@ def list_tasks(
     return filters.sort_tasks(tasks, sort)
 
 
+# Declared before /tasks/{task_id} so that route does not capture "due-soon".
+@app.get("/tasks/due-soon", response_model=list[Task])
+def list_due_soon(days: int = Query(3, ge=1, le=30)) -> list[Task]:
+    """List open tasks due within the next `days` days, earliest first."""
+    return filters.filter_due_soon(store.all(), days)
+
+
 @app.post("/tasks", response_model=Task, status_code=201)
 def create_task(data: TaskCreate) -> Task:
     data.tags = clean_tags(",".join(data.tags))
