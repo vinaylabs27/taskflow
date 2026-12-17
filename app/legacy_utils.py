@@ -1,64 +1,81 @@
-# legacy helpers - written in 2019, nobody dares touch them. They work, though.
-# NOTE: deliberately messy. Used by app/main.py (see docs/LAB_SEEDS.md).
+# Legacy helpers from 2019, used by app/main.py (see docs/LAB_SEEDS.md).
+# Behaviour is pinned by tests/test_legacy_utils.py.
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.schemas import Task
 
 
-def fmt(t, mode=0, l=60):
-    # mode 0 = plain, 1 = with priority marker, 2 = with tags
-    s = t.title.strip()
-    if len(s) > l:
-        s = s[:l - 3] + "..."
-    if mode == 0:
-        return s
-    elif mode == 1:
-        if t.priority.value == "high":
-            return "[!] " + s
-        elif t.priority.value == "medium":
-            return "[-] " + s
-        else:
-            return "[ ] " + s
-    elif mode == 2:
-        x = s
-        if len(t.tags) > 0:
-            x = x + " (" + ", ".join(t.tags) + ")"
-        return x
-    else:
-        return s
+def fmt(
+    task: "Task",
+    mode: int = 0,
+    max_length: int = 60,
+    *,
+    l: int | None = None,  # noqa: E741 - deprecated alias for max_length
+) -> str:
+    """Format a task title: mode 0 plain, 1 with priority marker, 2 with tags."""
+    if l is not None:
+        max_length = l
+    title = task.title.strip()
+    if len(title) > max_length:
+        title = title[:max_length - 3] + "..."
+
+    if mode == 1:
+        if task.priority.value == "high":
+            return "[!] " + title
+        if task.priority.value == "medium":
+            return "[-] " + title
+        return "[ ] " + title
+
+    if mode == 2:
+        if len(task.tags) == 0:
+            return title
+        return title + " (" + ", ".join(task.tags) + ")"
+
+    return title
 
 
-def clean_tags(raw):
-    out = []
-    if raw is None:
-        return out
-    for p in re.split(r"[,;]", raw):
-        p = p.strip().lower()
-        p = re.sub(r"[^a-z0-9_-]", "", p)
-        if p != "" and p not in out:
-            out.append(p)
-    return out
+def clean_tags(raw_tags: str | None) -> list[str]:
+    """Split a comma/semicolon list into lowercase, de-duplicated tags in first-seen order."""
+    tags: list[str] = []
+    if raw_tags is None:
+        return tags
+    for part in re.split(r"[,;]", raw_tags):
+        tag = re.sub(r"[^a-z0-9_-]", "", part.strip().lower())
+        if tag and tag not in tags:
+            tags.append(tag)
+    return tags
+
+
+PRIORITY_POINTS = {"high": 30, "medium": 20}
+DEFAULT_PRIORITY_POINTS = 10
+
+OVERDUE_POINTS = 50
+DUE_TODAY_POINTS = 40
+DUE_SOON_DAYS = 3
+DUE_SOON_POINTS = 25
+DUE_THIS_WEEK_DAYS = 7
+DUE_THIS_WEEK_POINTS = 10
 
 
 def score(t, today):
-    # higher = more urgent
-    n = 0
-    if t.priority.value == "high":
-        n = n + 30
-    elif t.priority.value == "medium":
-        n = n + 20
-    else:
-        n = n + 10
-    if t.due_date is not None:
-        d = (t.due_date - today).days
-        if d < 0:
-            n = n + 50
-        elif d == 0:
-            n = n + 40
-        elif d <= 3:
-            n = n + 25
-        elif d <= 7:
-            n = n + 10
+    """Urgency score for a task: higher = more urgent; done tasks score 0."""
     if t.done:
-        n = 0
+        return 0
+
+    n = PRIORITY_POINTS.get(t.priority.value, DEFAULT_PRIORITY_POINTS)
+
+    if t.due_date is not None:
+        days_left = (t.due_date - today).days
+        if days_left < 0:
+            n += OVERDUE_POINTS
+        elif days_left == 0:
+            n += DUE_TODAY_POINTS
+        elif days_left <= DUE_SOON_DAYS:
+            n += DUE_SOON_POINTS
+        elif days_left <= DUE_THIS_WEEK_DAYS:
+            n += DUE_THIS_WEEK_POINTS
     return n
 
 
