@@ -28,6 +28,10 @@ def test_sort_by_title(sample_tasks):
     assert [t.id for t in filters.sort_tasks(sample_tasks, "title")] == [2, 3, 1]
 
 
+def test_sort_by_due_puts_undated_tasks_last(sample_tasks):
+    assert [t.id for t in filters.sort_tasks(sample_tasks, "due")] == [2, 1, 3]
+
+
 def test_sort_unknown_key_raises(sample_tasks):
     try:
         filters.sort_tasks(sample_tasks, "colour")
