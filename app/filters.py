@@ -10,6 +10,13 @@ log = logging.getLogger("taskflow.filters")
 PRIORITY_ORDER = {Priority.high: 0, Priority.medium: 1, Priority.low: 2}
 
 
+def filter_open(tasks: list[Task], include_completed: bool = False) -> list[Task]:
+    """Drop the tasks that are done, unless they are asked for too."""
+    if include_completed:
+        return tasks
+    return [t for t in tasks if not t.done]
+
+
 def filter_by_priority(tasks: list[Task], priority: Priority) -> list[Task]:
     return [t for t in tasks if t.priority == priority]
 

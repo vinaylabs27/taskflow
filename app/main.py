@@ -26,10 +26,11 @@ def list_tasks(
     tag: str | None = None,
     q: str | None = None,
     overdue: bool = False,
+    include_completed: bool = False,
     sort: str = Query("priority", pattern="^(priority|title|due)$"),
 ) -> list[Task]:
     log.info("listing tasks sort=%s overdue=%s", sort, overdue)
-    tasks = store.all()
+    tasks = filters.filter_open(store.all(), include_completed)
     if priority:
         tasks = filters.filter_by_priority(tasks, priority)
     if tag:
